@@ -24,23 +24,35 @@ jobs:
           python -V
 
       - name: Install
-        run: pip install --no-cache-dir pillow numpy scipy
+        run: |
+          pip install --no-cache-dir pillow numpy scipy
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          ffmpeg -version | head -1
 
       - name: One frame at 1080x1920
         run: python render.py --scene hall --frames 1 --out out/one
 
-      - name: Three seconds at 24 fps
-        run: python render.py --scene hall --frames 72 --fps 24 --out out/seq --encode out/seq.mp4
+      - name: Three seconds at 24 fps, one worker
+        run: python render.py --scene hall --frames 72 --fps 24 --out out/seq1 --encode out/seq1.mp4 --workers 1
+
+      - name: Three seconds at 24 fps, four workers
+        run: python render.py --scene hall --frames 72 --fps 24 --out out/seq4 --encode out/seq4.mp4 --workers 4
 
       - name: Numbers
         run: |
           echo "--- one frame"; cat out/one/times.json
-          echo "--- 72 frames"; cat out/seq/times.json
+          echo "--- 72 frames, 1 worker"; cat out/seq1/times.json
+          echo "--- 72 frames, 4 workers"; cat out/seq4/times.json
 
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: render-out
+          if-no-files-found: warn
           path: |
             out/one/frame_0000.png
-            out/seq.mp4
-            out/seq/times.json
+            out/seq4.mp4
+            out/seq4/frame_0000.png
+            out/seq4/times.json
+            out/seq1/times.json
