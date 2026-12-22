@@ -20,7 +20,9 @@ from PIL import ImageFont
 from PIL import Image, ImageDraw, ImageFilter
 import math, random
 
-W,H,S=1080,1920,2
+SS=int(os.environ.get('SS','2'))
+W,H=1080,1920
+S=SS
 CW,CH=W*S,H*S
 NAVY=(10,20,33); GOLD=(232,180,74); CREAM=(240,234,216); INK=(12,18,26); WHITE=(246,246,244)
 
