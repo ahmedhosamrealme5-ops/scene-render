@@ -24,7 +24,7 @@ jobs:
           python -V
 
       - name: Install
-        run: pip install --no-cache-dir pillow numpy
+        run: pip install --no-cache-dir pillow numpy scipy
 
       - name: One frame at 1080x1920
         run: python render.py --scene hall --frames 1 --out out/one
