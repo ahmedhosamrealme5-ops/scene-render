@@ -249,6 +249,15 @@ def scene_hall(t):
 SCENES = {'hall': scene_hall}
 
 
+def _render_one(args):
+    i, fps, outdir = args
+    t0 = time.time()
+    im = SCENES['hall'](i / fps).resize((W, H), Image.LANCZOS)
+    im.save(os.path.join(outdir, 'frame_%04d.png' % i))
+    return i, time.time() - t0
+
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--scene', default='hall')
@@ -256,19 +265,29 @@ def main():
     ap.add_argument('--fps', type=int, default=24)
     ap.add_argument('--out', default='out')
     ap.add_argument('--encode', default=None)
+    ap.add_argument('--workers', type=int, default=1)
     a = ap.parse_args()
     fn = SCENES[a.scene]
     os.makedirs(a.out, exist_ok=True)
     times = []
-    for i in range(a.frames):
-        t0 = time.time()
-        im = fn(i / a.fps).resize((W, H), Image.LANCZOS)
-        p = os.path.join(a.out, 'frame_%04d.png' % i)
-        im.save(p)
-        dt = time.time() - t0
-        times.append(dt)
-        print('frame %d  %.2fs' % (i, dt), flush=True)
+    t_start = time.time()
+    if a.workers > 1:
+        import multiprocessing as mp
+        jobs = [(i, a.fps, a.out) for i in range(a.frames)]
+        with mp.Pool(a.workers) as pool:
+            for i, dt in pool.imap_unordered(_render_one, jobs):
+                times.append(dt)
+                print('frame %d  %.2fs' % (i, dt), flush=True)
+        times.sort(reverse=True)
+    else:
+        for i in range(a.frames):
+            _, dt = _render_one((i, a.fps, a.out))
+            times.append(dt)
+            print('frame %d  %.2fs' % (i, dt), flush=True)
+    wall = round(time.time() - t_start, 2)
     summary = {'scene': a.scene, 'frames': a.frames, 'fps': a.fps,
+               'workers': a.workers,
+               'wall_sec': wall,
                'per_frame_sec': times,
                'total_render_sec': round(sum(times), 2),
                'mean_sec': round(sum(times) / len(times), 3)}
@@ -281,7 +300,7 @@ def main():
         enc = round(time.time() - t0, 2)
         summary['encode_sec'] = enc
         summary['file_mb'] = round(os.path.getsize(a.encode) / 1e6, 2)
-    summary['end_to_end_sec'] = round(summary['total_render_sec'] + enc, 2)
+    summary['end_to_end_sec'] = round(wall + enc, 2)
     with open(os.path.join(a.out, 'times.json'), 'w') as f:
         json.dump(summary, f, indent=1)
     print(json.dumps(summary))
