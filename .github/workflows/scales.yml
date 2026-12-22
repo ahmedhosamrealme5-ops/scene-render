@@ -1,0 +1,67 @@
+name: supersampling-scales
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: write
+
+jobs:
+  scales:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install
+        run: pip install --no-cache-dir pillow numpy scipy
+
+      - name: One frame at 2x
+        env:
+          SS: '2'
+        run: python render.py --frames 1 --out out/ss2
+
+      - name: One frame at 3x
+        env:
+          SS: '3'
+        run: python render.py --frames 1 --out out/ss3
+
+      - name: One frame at 4x
+        env:
+          SS: '4'
+        run: python render.py --frames 1 --out out/ss4
+
+      - name: Numbers
+        run: |
+          echo "--- 2x"; cat out/ss2/times.json
+          echo "--- 3x"; cat out/ss3/times.json
+          echo "--- 4x"; cat out/ss4/times.json
+          ls -l out/ss2/frame_0000.png out/ss3/frame_0000.png out/ss4/frame_0000.png
+
+      - name: Publish samples to branch
+        run: |
+          mkdir -p samples
+          cp out/ss2/frame_0000.png samples/hall_2x.png
+          cp out/ss3/frame_0000.png samples/hall_3x.png
+          cp out/ss4/frame_0000.png samples/hall_4x.png
+          git config user.name "render-bot"
+          git config user.email "render-bot@users.noreply.github.com"
+          git checkout -B samples
+          git add samples
+          git commit -m "hall scene at 2x, 3x, 4x supersampling"
+          git push -f origin samples
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scales
+          path: |
+            out/ss2/frame_0000.png
+            out/ss3/frame_0000.png
+            out/ss4/frame_0000.png
