@@ -1,1 +1,22 @@
+name: verify-frame
 
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  hash:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install
+        run: pip install --no-cache-dir pillow numpy scipy
+      - name: Render and hash
+        run: |
+          python render.py --frames 1 --out out/h
+          python -c "import hashlib;from PIL import Image;b=open('out/h/frame_0000.png','rb').read();im=Image.open('out/h/frame_0000.png').convert('RGB');print('PNG_SHA',hashlib.sha256(b).hexdigest());print('PX_SHA',hashlib.sha256(im.tobytes()).hexdigest());print('SIZE',im.size);print('PILLOW',Image.__version__);print('NUM_CPU',__import__('os').cpu_count())"
